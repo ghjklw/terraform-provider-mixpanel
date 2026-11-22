@@ -66,6 +66,12 @@ func TestServiceAccountProjectRead(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet && r.URL.Path == "/api/app/organizations/1/projects/" {
+					// Invalid echoed grants fall back to the authoritative user join.
+					// These legacy malformed-response cases have no usable fallback.
+					_, _ = w.Write([]byte(`{}`))
+					return
+				}
 				if r.Method != http.MethodGet || r.URL.Path != "/api/app/organizations/1/service-accounts" {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 				}

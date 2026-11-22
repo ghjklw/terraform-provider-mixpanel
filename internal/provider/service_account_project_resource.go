@@ -1,6 +1,5 @@
 // Hand-written RPC association resource. gen/crudgen.py preserves this file.
-// Service-account membership is a numeric account/project pair in the nested
-// service-accounts response, not a free-text key in a generic RPC list.
+// Service-account membership is resolved using numeric account and user IDs.
 
 package provider
 
@@ -115,18 +114,12 @@ func (r *ServiceAccountProjectResource) Read(ctx context.Context, req resource.R
 		return
 	}
 	org := r.orgID(&m)
-	listPath := strings.NewReplacer("{organization_id}", org).Replace("/api/app/organizations/{organization_id}/service-accounts")
-	respBody, err := r.client.Do(ctx, "GET", listPath, nil)
-	if err != nil {
-		resp.Diagnostics.AddError("Reading service_account_project", err.Error())
-		return
-	}
 	accountID, projectID, err := parseServiceAccountProjectKey(m.Key.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Reading service_account_project", err.Error())
 		return
 	}
-	role, found, err := serviceAccountProjectRole(respBody, accountID, projectID)
+	role, found, err := readServiceAccountProjectRole(ctx, r.client, org, accountID, projectID)
 	if err != nil {
 		resp.Diagnostics.AddError("Reading service_account_project", err.Error())
 		return
@@ -243,56 +236,6 @@ func parseServiceAccountProjectKey(key string) (int64, int64, error) {
 	}
 	projectID, err := serviceAccountProjectID(parts[1])
 	return accountID, projectID, err
-}
-
-// serviceAccountProjectRole joins the numeric account ID to its nested project
-// IDs. Unknown/malformed list shapes are errors, not evidence of revoked access.
-func serviceAccountProjectRole(body []byte, accountID, projectID int64) (string, bool, error) {
-	inner, err := client.UnwrapEnvelope(body)
-	if err != nil {
-		return "", false, err
-	}
-	var accounts []struct {
-		ID       json.RawMessage `json:"id"`
-		Projects json.RawMessage `json:"projects"`
-	}
-	if err := json.Unmarshal(inner, &accounts); err != nil || accounts == nil {
-		return "", false, fmt.Errorf("expected a service-accounts array in the API response")
-	}
-	var role string
-	found := false
-	for _, account := range accounts {
-		id, err := serviceAccountProjectID(string(account.ID))
-		if err != nil {
-			return "", false, fmt.Errorf("invalid service-account response ID: %w", err)
-		}
-		if id != accountID {
-			continue
-		}
-		var projects []struct {
-			ID   json.RawMessage `json:"id"`
-			Role *string         `json:"role"`
-		}
-		if err := json.Unmarshal(account.Projects, &projects); err != nil || projects == nil {
-			return "", false, fmt.Errorf("expected a projects array for service account %d", accountID)
-		}
-		for _, project := range projects {
-			id, err := serviceAccountProjectID(string(project.ID))
-			if err != nil {
-				return "", false, fmt.Errorf("invalid project response ID: %w", err)
-			}
-			if id == projectID {
-				if project.Role == nil || *project.Role == "" {
-					return "", false, fmt.Errorf("missing project role for service account %d project %d", accountID, projectID)
-				}
-				if found {
-					return "", false, fmt.Errorf("duplicate service account %d project %d association", accountID, projectID)
-				}
-				role, found = *project.Role, true
-			}
-		}
-	}
-	return role, found, nil
 }
 
 func refreshServiceAccountProjectPayload(raw, role string) (string, error) {

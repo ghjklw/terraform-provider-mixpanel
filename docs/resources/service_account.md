@@ -17,6 +17,8 @@ account and standalone association resources ownership of the same grant. See
 [service_account_project](service_account_project.md) for import behavior and the
 unverified role-write contract.
 
+Refresh reads the current organization role and explicit project grants, using organization account and project user lists when account details omit permissions. It preserves the order of surviving projects in state and appends new grants by numeric project ID; actual role changes and revoked grants still appear as drift.
+
 ## Example Usage
 
 ```terraform
