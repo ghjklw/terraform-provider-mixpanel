@@ -78,7 +78,7 @@ func (r *ServiceAccountProjectResource) decodePayload(raw string) (any, error) {
 	if raw == "" {
 		return map[string]any{}, nil
 	}
-	var body any
+	var body json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &body); err != nil {
 		return nil, fmt.Errorf("payload is not valid JSON: %w", err)
 	}

@@ -161,7 +161,17 @@ func TestServiceAccountProjectImport(t *testing.T) {
 			if string(p["serviceaccount_id"]) != jsonNumberString(a) || string(p["project_id"]) != jsonNumberString(pid) || len(p) != 2 {
 				t.Fatalf("unexpected import payload %s", m.Payload.ValueString())
 			}
+			deletePayload := make(chan map[string]json.RawMessage, 1)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost && r.URL.Path == "/organizations/1/remove-from-project/" {
+					var body map[string]json.RawMessage
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode delete payload: %v", err)
+					}
+					deletePayload <- body
+					_, _ = w.Write([]byte(`{"status":"ok","results":{}}`))
+					return
+				}
 				_, _ = w.Write([]byte(`{"status":"ok","results":[{"id":` + jsonNumberString(a) + `,"projects":[{"id":` + jsonNumberString(pid) + `,"role":"admin"}]}]}`))
 			}))
 			defer srv.Close()
@@ -173,6 +183,20 @@ func TestServiceAccountProjectImport(t *testing.T) {
 			}
 			if !read.State.Raw.Equal(resp.State.Raw) {
 				t.Fatal("import refresh added unowned role or changed identity")
+			}
+
+			deleted := resource.DeleteResponse{}
+			res.Delete(context.Background(), resource.DeleteRequest{State: read.State}, &deleted)
+			if deleted.Diagnostics.HasError() {
+				t.Fatal(deleted.Diagnostics)
+			}
+			select {
+			case body := <-deletePayload:
+				if string(body["serviceaccount_id"]) != jsonNumberString(a) || string(body["project_id"]) != jsonNumberString(pid) {
+					t.Fatalf("delete changed imported IDs: %s, %s", body["serviceaccount_id"], body["project_id"])
+				}
+			default:
+				t.Fatal("no delete request received for imported association")
 			}
 		})
 	}

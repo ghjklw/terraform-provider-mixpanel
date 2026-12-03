@@ -3612,15 +3612,17 @@ def main():
             import_state_body=import_state_body,
             update_path_method=update_path_method,
         )
-        path = os.path.join(OUTDIR, "%s_resource.go" % name)
-        open(path, "w").write(src)
-        written.append(path)
+        # Preserve the service-account refresh implementation and its mock fixture.
+        if name != "service_account":
+            path = os.path.join(OUTDIR, "%s_resource.go" % name)
+            open(path, "w").write(src)
+            written.append(path)
 
-        # Generated mock-server acceptance test for this resource.
-        test_src = render_test_file(name, ent, rspec["schema"]["attributes"])
-        test_path = os.path.join(OUTDIR, "%s_resource_test.go" % name)
-        open(test_path, "w").write(test_src)
-        written.append(test_path)
+            # Generated mock-server acceptance test for this resource.
+            test_src = render_test_file(name, ent, rspec["schema"]["attributes"])
+            test_path = os.path.join(OUTDIR, "%s_resource_test.go" % name)
+            open(test_path, "w").write(test_src)
+            written.append(test_path)
 
         # Registry-convention import examples (import.sh + config-driven import.tf).
         write_import_examples(ent, written)
@@ -3708,9 +3710,11 @@ def main():
             results_map=go_bool(ent["results_map"]),
             ds_extras_project=ds_extras_project,
         )
-        path = os.path.join(OUTDIR, "%s_data_source.go" % name)
-        open(path, "w").write(src)
-        written.append(path)
+        # Service-account permissions require hand-written refresh logic.
+        if name != "service_account":
+            path = os.path.join(OUTDIR, "%s_data_source.go" % name)
+            open(path, "w").write(src)
+            written.append(path)
 
         # Plural "list" data source for the GREEN-12. The list path is the entity's
         # collection (already workspace-resolved for feature_flag via OVERRIDES);
