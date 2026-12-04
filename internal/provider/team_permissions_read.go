@@ -28,10 +28,8 @@ func readOrganizationTeamPermissions(ctx context.Context, api *client.Client, or
 	if err != nil {
 		return nil, fmt.Errorf("reading organization team permissions failed")
 	}
-	if _, err := serviceAccountResponse(body); err != nil {
-		return nil, fmt.Errorf("invalid team permissions response")
-	}
-	// serviceAccountResponse unwraps results, but teams require a status envelope.
+	// Validate the status envelope directly; the team list response is an array
+	// and cannot use helpers that unwrap service-account object responses.
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(body, &root); err != nil {
 		return nil, fmt.Errorf("invalid team permissions response")
@@ -40,9 +38,21 @@ func readOrganizationTeamPermissions(ctx context.Context, api *client.Client, or
 	if json.Unmarshal(root["status"], &status) != nil || status != "ok" {
 		return nil, fmt.Errorf("invalid team permissions status")
 	}
+	for _, key := range []string{"next", "next_page", "next_cursor", "cursor", "pagination", "has_more", "page", "page_size", "limit", "offset"} {
+		switch string(root[key]) {
+		case "", "null", "false", `""`:
+		default:
+			return nil, fmt.Errorf("unexpected paginated team permissions response (%s)", key)
+		}
+	}
 	var rawTeams []json.RawMessage
 	if raw, exists := root["results"]; !exists || string(raw) == "null" || json.Unmarshal(raw, &rawTeams) != nil {
 		return nil, fmt.Errorf("invalid team permissions results")
+	}
+	for _, key := range []string{"total", "total_count", "count"} {
+		if raw, exists := root[key]; exists && string(raw) != strconv.Itoa(len(rawTeams)) {
+			return nil, fmt.Errorf("incomplete team permissions response (%s)", key)
+		}
 	}
 	result := make(map[int64]teamPermissionSnapshot, len(rawTeams))
 	for _, raw := range rawTeams {

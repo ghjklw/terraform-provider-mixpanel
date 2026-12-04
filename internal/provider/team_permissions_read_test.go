@@ -46,6 +46,8 @@ func TestReadOrganizationTeamPermissionsRejectsMalformed(t *testing.T) {
 		`{"status":"ok","results":[{"id":1,"name":"x","orgRole":"member","projects":[{"id":1,"role":"admin"},{"id":1,"role":"viewer"}],"projectsWithSensitiveAccess":[]}]}`,
 		`{"status":"ok","results":[{"id":1,"name":"x","orgRole":"member","projects":[],"projectsWithSensitiveAccess":[]},{"id":1,"name":"y","orgRole":"member","projects":[],"projectsWithSensitiveAccess":[]}]}`,
 		`{"status":"ok","results":[],"next_page":2}`,
+		`{"status":"ok","results":[],"next_cursor":"another-page"}`,
+		`{"status":"ok","results":[],"total_count":1}`,
 	}
 	for _, body := range cases {
 		t.Run(body, func(t *testing.T) {
@@ -60,7 +62,9 @@ func TestReadOrganizationTeamPermissionsRejectsMalformed(t *testing.T) {
 }
 
 func TestReadOrganizationTeamPermissionsAllowsEmpty(t *testing.T) {
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"status":"ok","results":[]}`)) }))
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok","results":[],"next_page":null,"has_more":false,"total_count":0}`))
+	}))
 	defer s.Close()
 	got, err := readOrganizationTeamPermissions(context.Background(), client.New(client.Config{BaseURL: s.URL}), 1)
 	if err != nil || len(got) != 0 {
