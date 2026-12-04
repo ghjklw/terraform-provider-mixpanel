@@ -66,7 +66,7 @@ func (r *TeamProjectRoleResource) Metadata(_ context.Context, req resource.Metad
 func (r *TeamProjectRoleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	identity := []planmodifier.Int64{int64planmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
-		Description: "Manages one built-in or custom project role for an existing Mixpanel team. Custom roles are identified by their exact display name. Classified-data access remains outside this resource's scope.",
+		Description: "Manages one built-in or custom project role for an existing Mixpanel team. Custom roles are identified by their exact display name. The separate legacy classified-access flag remains outside this resource's scope.",
 		Attributes: map[string]schema.Attribute{
 			"id":              schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"organization_id": schema.Int64Attribute{Required: true, PlanModifiers: identity},

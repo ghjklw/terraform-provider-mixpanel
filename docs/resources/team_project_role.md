@@ -29,14 +29,16 @@ resource "mixpanel_team_project_role" "analysts" {
 }
 ```
 
-## Argument Reference
+## Schema
+
+### Required
 
 - `organization_id` (Number) Organization containing the team.
 - `team_id` (Number) Existing team to grant access to.
 - `project_id` (Number) Project to grant access to.
 - `role` (String) Built-in role name or exact, case-sensitive custom role display name.
 
-## Attribute Reference
+### Read-Only
 
 - `id` (String) Composite identity `<organization_id>:<team_id>:<project_id>`.
 
